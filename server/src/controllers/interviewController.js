@@ -1,4 +1,5 @@
 const { Interview, INTERVIEW_STATUSES } = require('../models/Interview');
+const { Application } = require('../models/Application');
 const ApiError = require('../utils/ApiError');
 
 function escapeRegex(text) {
@@ -20,6 +21,23 @@ function buildInterviewStats(grouped) {
   }
 
   return stats;
+}
+
+async function validateApplicationOwnership(applicationId, userId) {
+  if (!applicationId) {
+    return null;
+  }
+
+  const application = await Application.findOne({
+    _id: applicationId,
+    user: userId,
+  }).select('_id');
+
+  if (!application) {
+    throw new ApiError(404, 'Application not found');
+  }
+
+  return application._id;
 }
 
 /**
@@ -76,9 +94,11 @@ async function createInterview(req, res, next) {
       notes,
     } = req.body;
 
+    const ownedApplicationId = await validateApplicationOwnership(application, req.user._id);
+
     const interview = await Interview.create({
       user: req.user._id,
-      application: application || null,
+      application: ownedApplicationId,
       company,
       role,
       round,
@@ -118,6 +138,10 @@ async function updateInterview(req, res, next) {
       if (Object.prototype.hasOwnProperty.call(req.body, field) && req.body[field] !== undefined) {
         updates[field] = req.body[field];
       }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(req.body, 'application') && req.body.application !== undefined) {
+      updates.application = await validateApplicationOwnership(req.body.application, req.user._id);
     }
 
     const interview = await Interview.findOneAndUpdate(

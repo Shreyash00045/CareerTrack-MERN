@@ -62,6 +62,10 @@ const createInterviewValidator = [
 
 const updateInterviewValidator = [
   param('id').isMongoId().withMessage('Invalid interview ID'),
+  body('application')
+    .optional({ values: 'null' })
+    .isMongoId()
+    .withMessage('Invalid application reference'),
   body('company')
     .optional()
     .trim()
